@@ -18,33 +18,40 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daymark.app.data.FakeData
 import com.daymark.app.model.Category
 import com.daymark.app.model.Person
+import com.daymark.app.ui.screens.wishes.WishDialog
 import com.daymark.app.ui.theme.Canvas
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Purple
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(),
+    scrollToTopSignal: Int = 0,
     onAddClick: () -> Unit = {},
     onPersonClick: (Person) -> Unit = { viewModel.onEventClicked(it) }
 ) {
-    val selectedCategory by viewModel.selectedCategory.collectAsState()
-    val snackbarMessage by viewModel.snackbarMessage.collectAsState()
-    val people by FakeData.people.collectAsState()
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    val people by FakeData.people.collectAsStateWithLifecycle()
+    var selectedPersonForWish by remember { mutableStateOf<Person?>(null) }
     val today = viewModel.getToday()
     val storedUiState = viewModel.getUiState(today)
     val visiblePeople = viewModel.processEvents(people, selectedCategory, today)
@@ -55,6 +62,7 @@ fun HomeScreen(
     )
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { msg ->
@@ -66,19 +74,39 @@ fun HomeScreen(
     HomeScreenContent(
         uiState = uiState,
         today = today,
+        scrollToTopSignal = scrollToTopSignal,
         onCategorySelected = { viewModel.selectCategory(it) },
         onEventClick = onPersonClick,
-        onQuickActionClick = { action, person -> viewModel.onQuickActionClicked(action, person) },
+        onQuickActionClick = { action, person ->
+            if (action == "Message") {
+                selectedPersonForWish = person
+            } else {
+                viewModel.onQuickActionClicked(action, person)
+            }
+        },
         onAddClick = onAddClick,
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
+
+    selectedPersonForWish?.let { person ->
+        WishDialog(
+            person = person,
+            onDismiss = { selectedPersonForWish = null },
+            onWishCopied = { msg ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(msg)
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun HomeScreenContent(
     uiState: HomeUiState,
     today: LocalDate,
+    scrollToTopSignal: Int = 0,
     onCategorySelected: (Category) -> Unit,
     onEventClick: (Person) -> Unit,
     onQuickActionClick: (String, Person) -> Unit,
@@ -87,6 +115,12 @@ fun HomeScreenContent(
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
+
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal > 0) {
+            listState.animateScrollToItem(0)
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),

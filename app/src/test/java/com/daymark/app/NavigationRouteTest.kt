@@ -13,7 +13,7 @@ class NavigationRouteTest {
         assertEquals("Home", NavigationRoutes[0].title)
         assertEquals("Calendar", NavigationRoutes[1].title)
         assertEquals("Groups", NavigationRoutes[2].title)
-        assertEquals("Lists", NavigationRoutes[3].title)
+        assertEquals("Wishes", NavigationRoutes[3].title)
         assertEquals("Profile", NavigationRoutes[4].title)
     }
 }

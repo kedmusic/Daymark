@@ -1,5 +1,9 @@
 package com.daymark.app.navigation
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -17,7 +21,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,6 +42,7 @@ import com.daymark.app.data.FakeData
 import com.daymark.app.ui.screens.home.HomeScreen
 import com.daymark.app.ui.screens.home.HomeViewModel
 import com.daymark.app.ui.screens.person.AddEditPersonScreen
+import com.daymark.app.ui.screens.wishes.WishesScreen
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Muted
 import com.daymark.app.ui.theme.Purple
@@ -44,7 +51,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object Home : Screen("home", "Home", Icons.Default.Home)
     object Calendar : Screen("calendar", "Calendar", Icons.Default.CalendarMonth)
     object Groups : Screen("groups", "Groups", Icons.Default.Group)
-    object Lists : Screen("lists", "Lists", Icons.Default.List)
+    object Lists : Screen("lists", "Wishes", Icons.Default.List)
     object Profile : Screen("profile", "Profile", Icons.Default.Person)
 }
 
@@ -62,8 +69,21 @@ fun AppNavGraph(
     navController: NavHostController = rememberNavController()
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
-    val showBottomBar = NavigationRoutes.any { it.route == currentRoute }
+    val currentRoute = navBackStackEntry?.destination?.route
+    val showBottomBar = currentRoute != null && NavigationRoutes.any { it.route == currentRoute } && !currentRoute.startsWith("person")
+    var homeScrollToTopSignal by remember { mutableIntStateOf(0) }
+
+    if (showBottomBar && currentRoute != Screen.Home.route) {
+        BackHandler {
+            navController.navigate(Screen.Home.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier,
@@ -80,6 +100,8 @@ fun AppNavGraph(
                                 launchSingleTop = true
                                 restoreState = true
                             }
+                        } else if (screen == Screen.Home) {
+                            homeScrollToTopSignal++
                         }
                     }
                 )
@@ -89,21 +111,32 @@ fun AppNavGraph(
         NavHost(
             navController = navController,
             startDestination = Screen.Home.route,
+            enterTransition = { fadeIn(animationSpec = tween(150)) },
+            exitTransition = { fadeOut(animationSpec = tween(150)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(150)) },
+            popExitTransition = { fadeOut(animationSpec = tween(150)) },
             modifier = Modifier.padding(innerPadding)
         ) {
             NavigationRoutes.forEach { screen ->
                 composable(screen.route) {
-                    if (screen == Screen.Home) {
-                        val homeViewModel: HomeViewModel = viewModel()
-                        HomeScreen(
-                            viewModel = homeViewModel,
-                            onAddClick = { navController.navigate("person/new") },
-                            onPersonClick = { person ->
-                                navController.navigate("person/${person.id}")
-                            }
-                        )
-                    } else {
-                        PlaceholderScreen(title = screen.title)
+                    when (screen) {
+                        Screen.Home -> {
+                            val homeViewModel: HomeViewModel = viewModel()
+                            HomeScreen(
+                                viewModel = homeViewModel,
+                                scrollToTopSignal = homeScrollToTopSignal,
+                                onAddClick = { navController.navigate("person/new") },
+                                onPersonClick = { person ->
+                                    navController.navigate("person/${person.id}")
+                                }
+                            )
+                        }
+                        Screen.Lists -> {
+                            WishesScreen()
+                        }
+                        else -> {
+                            PlaceholderScreen(title = screen.title)
+                        }
                     }
                 }
             }

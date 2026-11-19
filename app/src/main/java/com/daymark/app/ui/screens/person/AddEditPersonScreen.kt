@@ -34,7 +34,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daymark.app.data.FakeData
 import com.daymark.app.model.EventType
@@ -74,8 +74,8 @@ fun AddEditPersonScreen(
         factory = AddEditPersonViewModelFactory(person)
     )
 ) {
-    val state by viewModel.formState.collectAsState()
-    val duplicateConfirmation by viewModel.duplicateConfirmation.collectAsState()
+    val state by viewModel.formState.collectAsStateWithLifecycle()
+    val duplicateConfirmation by viewModel.duplicateConfirmation.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var circleMenuExpanded by remember { mutableStateOf(false) }
