@@ -17,22 +17,28 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.daymark.app.data.FakeData
+import com.daymark.app.ui.screens.home.HomeScreen
+import com.daymark.app.ui.screens.home.HomeViewModel
+import com.daymark.app.ui.screens.person.AddEditPersonScreen
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Muted
 import com.daymark.app.ui.theme.Purple
-
-import com.daymark.app.ui.screens.home.HomeScreen
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     object Home : Screen("home", "Home", Icons.Default.Home)
@@ -57,24 +63,27 @@ fun AppNavGraph(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
+    val showBottomBar = NavigationRoutes.any { it.route == currentRoute }
 
     Scaffold(
         modifier = modifier,
         bottomBar = {
-            DaymarkBottomBar(
-                currentRoute = currentRoute,
-                onTabSelected = { screen ->
-                    if (currentRoute != screen.route) {
-                        navController.navigate(screen.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+            if (showBottomBar) {
+                DaymarkBottomBar(
+                    currentRoute = currentRoute,
+                    onTabSelected = { screen ->
+                        if (currentRoute != screen.route) {
+                            navController.navigate(screen.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            launchSingleTop = true
-                            restoreState = true
                         }
                     }
-                }
-            )
+                )
+            }
         }
     ) { innerPadding ->
         NavHost(
@@ -85,11 +94,38 @@ fun AppNavGraph(
             NavigationRoutes.forEach { screen ->
                 composable(screen.route) {
                     if (screen == Screen.Home) {
-                        HomeScreen()
+                        val homeViewModel: HomeViewModel = viewModel()
+                        HomeScreen(
+                            viewModel = homeViewModel,
+                            onAddClick = { navController.navigate("person/new") },
+                            onPersonClick = { person ->
+                                navController.navigate("person/${person.id}")
+                            }
+                        )
                     } else {
                         PlaceholderScreen(title = screen.title)
                     }
                 }
+            }
+            composable(
+                route = "person/{personId}",
+                arguments = listOf(navArgument("personId") { type = NavType.StringType })
+            ) { entry ->
+                val personId = entry.arguments?.getString("personId")
+                val person = personId?.takeUnless { it == "new" }?.let(FakeData::findPerson)
+                val homeEntry = remember(navController) {
+                    navController.getBackStackEntry(Screen.Home.route)
+                }
+                val homeViewModel: HomeViewModel = viewModel(homeEntry)
+                AddEditPersonScreen(
+                    person = person,
+                    onSaved = {
+                        homeViewModel.setPeople(FakeData.people.value)
+                        homeViewModel.showSnackbar("Saved")
+                        navController.popBackStack()
+                    },
+                    onCancel = { navController.popBackStack() }
+                )
             }
         }
     }
