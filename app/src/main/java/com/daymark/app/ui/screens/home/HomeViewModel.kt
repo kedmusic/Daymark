@@ -54,6 +54,10 @@ class HomeViewModel(
         _snackbarMessage.value = null
     }
 
+    fun showSnackbar(message: String) {
+        _snackbarMessage.value = message
+    }
+
     /**
      * Helper to process events:
      * 1. Filter by category

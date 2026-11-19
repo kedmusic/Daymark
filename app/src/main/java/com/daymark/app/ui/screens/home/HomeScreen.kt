@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -34,21 +33,28 @@ import com.daymark.app.model.Person
 import com.daymark.app.ui.theme.Canvas
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Purple
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
-    viewModel: HomeViewModel = viewModel()
+    viewModel: HomeViewModel = viewModel(),
+    onAddClick: () -> Unit = {},
+    onPersonClick: (Person) -> Unit = { viewModel.onEventClicked(it) }
 ) {
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
+    val people by FakeData.people.collectAsState()
     val today = viewModel.getToday()
-    val uiState = viewModel.getUiState(today)
+    val storedUiState = viewModel.getUiState(today)
+    val visiblePeople = viewModel.processEvents(people, selectedCategory, today)
+    val uiState = storedUiState.copy(
+        events = visiblePeople,
+        totalUpcomingMoments = visiblePeople.size,
+        sharedMomentsCount = visiblePeople.count { !it.isPrivate }
+    )
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { msg ->
@@ -61,13 +67,9 @@ fun HomeScreen(
         uiState = uiState,
         today = today,
         onCategorySelected = { viewModel.selectCategory(it) },
-        onEventClick = { viewModel.onEventClicked(it) },
+        onEventClick = onPersonClick,
         onQuickActionClick = { action, person -> viewModel.onQuickActionClicked(action, person) },
-        onAddClick = {
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar("Add person clicked")
-            }
-        },
+        onAddClick = onAddClick,
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
