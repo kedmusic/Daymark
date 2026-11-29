@@ -28,6 +28,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.daymark.app.model.Circle
+import com.daymark.app.ui.screens.groups.CircleDetailScreen
+import com.daymark.app.ui.screens.groups.GroupsScreen
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Muted
 import com.daymark.app.ui.theme.Purple
@@ -56,7 +61,12 @@ fun AppNavGraph(
     navController: NavHostController = rememberNavController()
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
+    val destinationRoute = navBackStackEntry?.destination?.route
+    val currentRoute = if (destinationRoute == "circle/{circleId}") {
+        Screen.Groups.route
+    } else {
+        destinationRoute ?: Screen.Home.route
+    }
 
     Scaffold(
         modifier = modifier,
@@ -84,12 +94,25 @@ fun AppNavGraph(
         ) {
             NavigationRoutes.forEach { screen ->
                 composable(screen.route) {
-                    if (screen == Screen.Home) {
-                        HomeScreen()
-                    } else {
-                        PlaceholderScreen(title = screen.title)
+                    when (screen) {
+                        Screen.Home -> HomeScreen()
+                        Screen.Groups -> GroupsScreen(
+                            onCircleClick = { circle: Circle ->
+                                navController.navigate("circle/${circle.id}")
+                            }
+                        )
+                        else -> PlaceholderScreen(title = screen.title)
                     }
                 }
+            }
+            composable(
+                route = "circle/{circleId}",
+                arguments = listOf(navArgument("circleId") { type = NavType.StringType })
+            ) { entry ->
+                CircleDetailScreen(
+                    circleId = entry.arguments?.getString("circleId").orEmpty(),
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
     }

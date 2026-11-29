@@ -11,6 +11,13 @@ enum class Category(val displayName: String) {
     OFFICE("Office")
 }
 
+enum class Relation(val displayName: String) {
+    FAMILY("Family"),
+    FRIEND("Friend"),
+    OFFICE("Office"),
+    OTHER("Other")
+}
+
 data class Person(
     val id: String,
     val name: String,
@@ -20,7 +27,14 @@ data class Person(
     val eventDay: Int,   // 1 - 31
     val phoneNumber: String? = null,
     val isPrivate: Boolean = false,
-    val avatarInitials: String = name.take(2).uppercase()
+    val avatarInitials: String = name.take(2).uppercase(),
+    val relation: Relation = when (category) {
+        Category.FAMILY -> Relation.FAMILY
+        Category.FRIENDS -> Relation.FRIEND
+        Category.OFFICE -> Relation.OFFICE
+        Category.ALL -> Relation.OTHER
+    },
+    val circle: String = if (isPrivate) "Personal" else "Family"
 ) {
     /**
      * Calculates days until the next occurrence of this event relative to [today].
