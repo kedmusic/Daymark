@@ -1,9 +1,14 @@
 package com.daymark.app.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Group
@@ -11,6 +16,10 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -20,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -29,6 +39,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Muted
 import com.daymark.app.ui.theme.Purple
@@ -37,10 +48,17 @@ import com.daymark.app.data.FakeData
 import com.daymark.app.model.Person
 import com.daymark.app.ui.screens.wish.WishPersonPickerScreen
 import com.daymark.app.ui.screens.wish.WishScreen
+import com.daymark.app.ui.screens.sharing.ShareDatesScreen
+import com.daymark.app.ui.screens.sharing.SharingViewModel
+import com.daymark.app.model.ShareCircle
 
 const val WishPickerRoute = "wish-picker"
 const val WishRoute = "wish/{personId}"
+const val SharingRoute = "sharing/{tab}/{circleId}"
 private const val WishReadySnackbarKey = "wish_ready_snackbar"
+
+private fun sharingRoute(tab: Int = 0, circleId: String = FakeData.circles.first().id): String =
+    "sharing/$tab/${android.net.Uri.encode(circleId)}"
 
 private fun wishRoute(person: Person): String =
     "wish/${android.net.Uri.encode(person.id)}"
@@ -66,9 +84,13 @@ fun AppNavGraph(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+    val sharingViewModel: SharingViewModel = viewModel()
+    val sharingState by sharingViewModel.uiState.collectAsState()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
-    val showBottomBar = currentRoute != WishRoute && currentRoute != WishPickerRoute
+    val showBottomBar = currentRoute != WishRoute &&
+        currentRoute != WishPickerRoute &&
+        currentRoute != SharingRoute
 
     Scaffold(
         modifier = modifier,
@@ -109,9 +131,21 @@ fun AppNavGraph(
                             onPrepareWishClick = {
                                 navController.navigate(WishPickerRoute)
                             },
+                            pendingRequestCount = sharingState.pendingRequestCount,
+                            onRequestsClick = {
+                                navController.navigate(sharingRoute(tab = 1))
+                            },
+                            people = sharingViewModel.homePeople(),
                             pendingSnackbarMessage = pendingSnackbar,
                             onPendingSnackbarConsumed = {
                                 backStackEntry.savedStateHandle[WishReadySnackbarKey] = null
+                            }
+                        )
+                    } else if (screen == Screen.Groups) {
+                        CircleDirectoryScreen(
+                            circles = FakeData.circles,
+                            onShareDates = { circle ->
+                                navController.navigate(sharingRoute(circleId = circle.id))
                             }
                         )
                     } else {
@@ -151,6 +185,63 @@ fun AppNavGraph(
                         },
                         onCancel = { navController.popBackStack() }
                     )
+                }
+            }
+            composable(SharingRoute) { backStackEntry ->
+                val initialTab = backStackEntry.arguments?.getString("tab")?.toIntOrNull() ?: 0
+                val initialCircleId = backStackEntry.arguments?.getString("circleId")
+                    ?: FakeData.circles.first().id
+                ShareDatesScreen(
+                    viewModel = sharingViewModel,
+                    initialTab = initialTab,
+                    initialCircleId = initialCircleId,
+                    people = FakeData.samplePeople,
+                    onCancel = { navController.popBackStack() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CircleDirectoryScreen(
+    circles: List<ShareCircle>,
+    onShareDates: (ShareCircle) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text(
+                text = "Your circles",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+        items(circles, key = { it.id }) { circle ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(circle.name, style = MaterialTheme.typography.titleMedium)
+                    Button(
+                        onClick = { onShareDates(circle) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Share dates")
+                    }
                 }
             }
         }

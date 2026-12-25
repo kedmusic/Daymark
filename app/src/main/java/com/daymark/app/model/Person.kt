@@ -20,7 +20,8 @@ data class Person(
     val eventDay: Int,   // 1 - 31
     val phoneNumber: String? = null,
     val isPrivate: Boolean = false,
-    val avatarInitials: String = name.take(2).uppercase()
+    val avatarInitials: String = name.take(2).uppercase(),
+    val sharedBy: String? = null
 ) {
     /**
      * Calculates days until the next occurrence of this event relative to [today].

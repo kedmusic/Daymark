@@ -43,13 +43,31 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(),
     onWishClick: (Person) -> Unit = {},
     onPrepareWishClick: () -> Unit = {},
+    pendingRequestCount: Int = 0,
+    onRequestsClick: () -> Unit = {},
+    people: List<Person>? = null,
     pendingSnackbarMessage: String? = null,
     onPendingSnackbarConsumed: () -> Unit = {}
 ) {
     val selectedCategory by viewModel.selectedCategory.collectAsState()
+    val currentPeople by viewModel.people.collectAsState()
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
     val today = viewModel.getToday()
-    val uiState = viewModel.getUiState(today)
+    val baseUiState = viewModel.getUiState(today)
+    val displayedEvents = viewModel.processEvents(
+        people ?: currentPeople,
+        baseUiState.selectedCategory,
+        today
+    )
+    val uiState = baseUiState.copy(
+        events = displayedEvents,
+        totalUpcomingMoments = displayedEvents.size,
+        sharedMomentsCount = displayedEvents.count { !it.isPrivate }
+    )
+
+    LaunchedEffect(people) {
+        people?.let(viewModel::setPeople)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -75,6 +93,8 @@ fun HomeScreen(
         onQuickActionClick = { action, person -> viewModel.onQuickActionClicked(action, person) },
         onWishClick = onWishClick,
         onPrepareWishClick = onPrepareWishClick,
+        pendingRequestCount = pendingRequestCount,
+        onRequestsClick = onRequestsClick,
         onAddClick = {
             coroutineScope.launch {
                 snackbarHostState.showSnackbar("Add person clicked")
@@ -96,7 +116,9 @@ fun HomeScreenContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
     onWishClick: (Person) -> Unit = {},
-    onPrepareWishClick: () -> Unit = {}
+    onPrepareWishClick: () -> Unit = {},
+    pendingRequestCount: Int = 0,
+    onRequestsClick: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
 
@@ -127,7 +149,10 @@ fun HomeScreenContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                GreetingHeader()
+                GreetingHeader(
+                    pendingRequestCount = pendingRequestCount,
+                    onRequestsClick = onRequestsClick
+                )
             }
             item {
                 HeroCard(

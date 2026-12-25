@@ -2,8 +2,15 @@ package com.daymark.app.data
 
 import com.daymark.app.model.Category
 import com.daymark.app.model.Person
+import com.daymark.app.model.ShareCircle
 
 object FakeData {
+    val circles = listOf(
+        ShareCircle("family", "Family Circle"),
+        ShareCircle("friends", "Close Friends"),
+        ShareCircle("work", "Work Buddies")
+    )
+
     val samplePeople = listOf(
         Person(
             id = "1",

@@ -19,6 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -53,20 +56,49 @@ import java.time.LocalDate
 fun GreetingHeader(
     modifier: Modifier = Modifier,
     greeting: String = "Good Day,",
-    userName: String = "Alex"
+    userName: String = "Alex",
+    pendingRequestCount: Int = 0,
+    onRequestsClick: () -> Unit = {}
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = greeting,
-            style = MaterialTheme.typography.bodyLarge,
-            color = Muted
-        )
-        Text(
-            text = userName,
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold
-        )
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Muted
+            )
+            Text(
+                text = userName,
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        IconButton(
+            onClick = onRequestsClick,
+            modifier = Modifier.size(48.dp)
+        ) {
+            BadgedBox(
+                badge = {
+                    if (pendingRequestCount > 0) {
+                        Badge { Text(pendingRequestCount.toString()) }
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = if (pendingRequestCount > 0) {
+                        "Requests, $pendingRequestCount pending"
+                    } else {
+                        "Requests"
+                    },
+                    tint = Purple
+                )
+            }
+        }
     }
 }
 
@@ -231,6 +263,13 @@ fun EventCard(
                         color = if (isToday) Purple else Muted,
                         fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
                     )
+                    person.sharedBy?.let { sender ->
+                        Text(
+                            text = "Shared by $sender",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Purple
+                        )
+                    }
                     TextButton(
                         onClick = onWishClick,
                         modifier = Modifier
