@@ -8,7 +8,8 @@ enum class Category(val displayName: String) {
     ALL("All"),
     FAMILY("Family"),
     FRIENDS("Friends"),
-    OFFICE("Office")
+    OFFICE("Office"),
+    OTHER("Other")
 }
 
 data class Person(

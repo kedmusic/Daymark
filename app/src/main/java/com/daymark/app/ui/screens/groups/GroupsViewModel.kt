@@ -111,6 +111,24 @@ class GroupsViewModel(
         _uiState.value = state.copy(circleByPersonId = membership)
     }
 
+    fun savePerson(person: Person, circleId: String?, removePersonId: String? = null) {
+        val state = _uiState.value
+        val retainedPeople = state.people.filterNot { it.id == removePersonId }
+        val updatedPeople = if (retainedPeople.any { it.id == person.id }) {
+            retainedPeople.map { if (it.id == person.id) person else it }
+        } else retainedPeople + person
+        val membership = state.circleByPersonId - person.id
+        val membershipAfterMerge = removePersonId?.let { membership - it } ?: membership
+        val safeCircleId = circleId?.takeIf { id ->
+            !person.isPrivate && state.circles.any { it.id == id }
+        }
+        _uiState.value = state.copy(
+            people = updatedPeople,
+            circleByPersonId = if (safeCircleId == null) membershipAfterMerge
+            else membershipAfterMerge + (person.id to safeCircleId)
+        )
+    }
+
     fun members(circleId: String, state: GroupsUiState = _uiState.value): List<Person> =
         state.people.filter { person ->
             !person.isPrivate && state.circleByPersonId[person.id] == circleId

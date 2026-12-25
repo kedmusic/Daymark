@@ -154,7 +154,14 @@ fun CircleMemberRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(person.category.displayName, style = MaterialTheme.typography.bodySmall, color = Muted)
+            Text(
+                text = when (person.category) {
+                    com.daymark.app.model.Category.FRIENDS -> "Friend"
+                    else -> person.category.displayName
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted
+            )
         }
         Text(
             "${person.eventTitle}\n${eventDate(person.eventMonth, person.eventDay)}",

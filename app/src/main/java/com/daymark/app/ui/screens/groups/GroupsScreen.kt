@@ -37,15 +37,19 @@ import com.daymark.app.ui.theme.Purple
 fun GroupsScreen(
     viewModel: GroupsViewModel,
     onCircleSelected: (String) -> Unit,
+    pendingSnackbarMessage: String? = null,
+    onPendingSnackbarConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(state.snackbarMessage) {
-        state.snackbarMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.clearSnackbar()
+    LaunchedEffect(state.snackbarMessage, pendingSnackbarMessage) {
+        val message = pendingSnackbarMessage ?: state.snackbarMessage
+        message?.let {
+            snackbarHostState.showSnackbar(it)
+            if (pendingSnackbarMessage != null) onPendingSnackbarConsumed()
+            else viewModel.clearSnackbar()
         }
     }
 

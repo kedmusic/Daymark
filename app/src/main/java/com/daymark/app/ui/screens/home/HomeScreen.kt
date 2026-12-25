@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -34,7 +33,6 @@ import com.daymark.app.model.Person
 import com.daymark.app.ui.theme.Canvas
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Purple
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
@@ -43,6 +41,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(),
     onWishClick: (Person) -> Unit = {},
     onPrepareWishClick: () -> Unit = {},
+    onAddPerson: () -> Unit = {},
+    onEditPerson: (Person) -> Unit = {},
     pendingRequestCount: Int = 0,
     onRequestsClick: () -> Unit = {},
     people: List<Person>? = null,
@@ -70,7 +70,6 @@ fun HomeScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { msg ->
@@ -89,17 +88,17 @@ fun HomeScreen(
         uiState = uiState,
         today = today,
         onCategorySelected = { viewModel.selectCategory(it) },
-        onEventClick = { viewModel.onEventClicked(it) },
-        onQuickActionClick = { action, person -> viewModel.onQuickActionClicked(action, person) },
+        onEventClick = onEditPerson,
+        onQuickActionClick = { action, person ->
+            if (action == "Add event") onAddPerson()
+            else viewModel.onQuickActionClicked(action, person)
+        },
         onWishClick = onWishClick,
         onPrepareWishClick = onPrepareWishClick,
         pendingRequestCount = pendingRequestCount,
         onRequestsClick = onRequestsClick,
-        onAddClick = {
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar("Add person clicked")
-            }
-        },
+        onAddClick = onAddPerson,
+        onAddEventClick = onAddPerson,
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
@@ -117,6 +116,7 @@ fun HomeScreenContent(
     modifier: Modifier = Modifier,
     onWishClick: (Person) -> Unit = {},
     onPrepareWishClick: () -> Unit = {},
+    onAddEventClick: () -> Unit = {},
     pendingRequestCount: Int = 0,
     onRequestsClick: () -> Unit = {}
 ) {
@@ -157,7 +157,8 @@ fun HomeScreenContent(
             item {
                 HeroCard(
                     upcomingCount = uiState.totalUpcomingMoments,
-                    onPrepareWish = onPrepareWishClick
+                    onPrepareWish = onPrepareWishClick,
+                    onAddEvent = onAddEventClick
                 )
             }
             item {

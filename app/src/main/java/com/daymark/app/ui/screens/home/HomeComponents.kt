@@ -106,7 +106,8 @@ fun GreetingHeader(
 fun HeroCard(
     upcomingCount: Int,
     modifier: Modifier = Modifier,
-    onPrepareWish: () -> Unit = {}
+    onPrepareWish: () -> Unit = {},
+    onAddEvent: () -> Unit = {}
 ) {
     Card(
         modifier = modifier
@@ -139,16 +140,24 @@ fun HeroCard(
                 color = Color.White.copy(alpha = 0.9f)
             )
             Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = onPrepareWish,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Purple
-                )
-            ) {
-                Text("Prepare wish")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onPrepareWish,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Purple
+                    )
+                ) {
+                    Text("Prepare wish")
+                }
+                TextButton(
+                    onClick = onAddEvent,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Add event", color = Color.White)
+                }
             }
         }
     }

@@ -48,13 +48,18 @@ const val WishPickerRoute = "wish-picker"
 const val WishRoute = "wish/{personId}"
 const val SharingRoute = "sharing/{tab}/{circleId}"
 private const val CircleDetailRoute = "circle/{circleId}"
+private const val AddEditPersonRoute = "person/{personId}/{circleId}"
 private const val WishReadySnackbarKey = "wish_ready_snackbar"
+private const val PersonSavedSnackbarKey = "person_saved_snackbar"
 
 private fun sharingRoute(tab: Int = 0, circleId: String = FakeData.circles.first().id): String =
     "sharing/$tab/${android.net.Uri.encode(circleId)}"
 
 private fun wishRoute(person: Person): String =
     "wish/${android.net.Uri.encode(person.id)}"
+
+private fun addEditPersonRoute(personId: String = "new", circleId: String? = null): String =
+    "person/${android.net.Uri.encode(personId)}/${android.net.Uri.encode(circleId ?: "none")}"
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     object Home : Screen("home", "Home", Icons.Default.Home)
@@ -86,7 +91,8 @@ fun AppNavGraph(
     val showBottomBar = currentRoute != WishRoute &&
         currentRoute != WishPickerRoute &&
         currentRoute != SharingRoute &&
-        currentRoute != CircleDetailRoute
+        currentRoute != CircleDetailRoute &&
+        currentRoute != AddEditPersonRoute
 
     Scaffold(
         modifier = modifier,
@@ -120,9 +126,23 @@ fun AppNavGraph(
                         val pendingSnackbar by backStackEntry.savedStateHandle
                             .getStateFlow<String?>(WishReadySnackbarKey, null)
                             .collectAsState()
+                        val personSavedSnackbar by backStackEntry.savedStateHandle
+                            .getStateFlow<String?>(PersonSavedSnackbarKey, null)
+                            .collectAsState()
                         HomeScreen(
                             onWishClick = { person ->
                                 navController.navigate(wishRoute(person))
+                            },
+                            onAddPerson = {
+                                navController.navigate(addEditPersonRoute())
+                            },
+                            onEditPerson = { person ->
+                                navController.navigate(
+                                    addEditPersonRoute(
+                                        personId = person.id,
+                                        circleId = groupsState.circleByPersonId[person.id]
+                                    )
+                                )
                             },
                             onPrepareWishClick = {
                                 navController.navigate(WishPickerRoute)
@@ -131,15 +151,22 @@ fun AppNavGraph(
                             onRequestsClick = {
                                 navController.navigate(sharingRoute(tab = 1))
                             },
-                            people = sharingViewModel.homePeople(),
-                            pendingSnackbarMessage = pendingSnackbar,
+                            people = sharingViewModel.homePeople(groupsState.people),
+                            pendingSnackbarMessage = personSavedSnackbar ?: pendingSnackbar,
                             onPendingSnackbarConsumed = {
                                 backStackEntry.savedStateHandle[WishReadySnackbarKey] = null
+                                backStackEntry.savedStateHandle[PersonSavedSnackbarKey] = null
                             }
                         )
                     } else if (screen == Screen.Groups) {
                         GroupsScreen(
                             viewModel = groupsViewModel,
+                            pendingSnackbarMessage = backStackEntry.savedStateHandle
+                                .getStateFlow<String?>(PersonSavedSnackbarKey, null)
+                                .collectAsState().value,
+                            onPendingSnackbarConsumed = {
+                                backStackEntry.savedStateHandle[PersonSavedSnackbarKey] = null
+                            },
                             onCircleSelected = { circleId ->
                                 navController.navigate("circle/${android.net.Uri.encode(circleId)}")
                             }
@@ -151,6 +178,7 @@ fun AppNavGraph(
             }
             composable(WishPickerRoute) {
                 WishPersonPickerScreen(
+                    people = sharingViewModel.homePeople(groupsState.people),
                     onPersonSelected = { person ->
                         navController.navigate(wishRoute(person)) {
                             popUpTo(WishPickerRoute) { inclusive = true }
@@ -161,7 +189,8 @@ fun AppNavGraph(
             }
             composable(WishRoute) { backStackEntry ->
                 val personId = backStackEntry.arguments?.getString("personId")
-                val person = FakeData.samplePeople.firstOrNull { it.id == personId }
+                val person = sharingViewModel.homePeople(groupsState.people)
+                    .firstOrNull { it.id == personId }
                 if (person != null) {
                     WishScreen(
                         person = person,
@@ -192,18 +221,50 @@ fun AppNavGraph(
                     initialTab = initialTab,
                     initialCircleId = initialCircleId,
                     circles = groupsState.circles,
-                    people = FakeData.samplePeople,
+                    people = groupsState.people,
                     onCancel = { navController.popBackStack() }
                 )
             }
             composable(CircleDetailRoute) { backStackEntry ->
                 val circleId = backStackEntry.arguments?.getString("circleId").orEmpty()
+                val personSavedSnackbar by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(PersonSavedSnackbarKey, null)
+                    .collectAsState()
                 CircleDetailScreen(
                     circleId = circleId,
                     viewModel = groupsViewModel,
                     onBack = { navController.popBackStack() },
+                    pendingSnackbarMessage = personSavedSnackbar,
+                    onPendingSnackbarConsumed = {
+                        backStackEntry.savedStateHandle[PersonSavedSnackbarKey] = null
+                    },
+                    onAddPerson = { selectedCircleId ->
+                        navController.navigate(addEditPersonRoute(circleId = selectedCircleId))
+                    },
                     onShareDates = { selectedCircleId ->
                         navController.navigate(sharingRoute(circleId = selectedCircleId))
+                    }
+                )
+            }
+            composable(AddEditPersonRoute) { backStackEntry ->
+                val personId = backStackEntry.arguments?.getString("personId") ?: "new"
+                val circleArgument = backStackEntry.arguments?.getString("circleId")
+                val initialCircleId = circleArgument?.takeUnless { it == "none" }
+                val allPeople = sharingViewModel.homePeople(groupsState.people)
+                val person = if (personId == "new") null else {
+                    allPeople.firstOrNull { it.id == personId }
+                }
+                com.daymark.app.ui.screens.person.AddEditPersonScreen(
+                    people = allPeople,
+                    circles = groupsState.circles,
+                    person = person,
+                    initialCircleId = initialCircleId,
+                    onCancel = { navController.popBackStack() },
+                    onSave = { updatedPerson, circleId, removePersonId ->
+                        groupsViewModel.savePerson(updatedPerson, circleId, removePersonId)
+                        navController.previousBackStackEntry?.savedStateHandle
+                            ?.set(PersonSavedSnackbarKey, "Saved")
+                        navController.popBackStack()
                     }
                 )
             }

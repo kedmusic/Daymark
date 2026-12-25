@@ -43,6 +43,9 @@ fun CircleDetailScreen(
     viewModel: GroupsViewModel,
     onBack: () -> Unit,
     onShareDates: (String) -> Unit,
+    onAddPerson: (String) -> Unit,
+    pendingSnackbarMessage: String? = null,
+    onPendingSnackbarConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -53,10 +56,12 @@ fun CircleDetailScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showAddMemberDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.snackbarMessage) {
-        state.snackbarMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.clearSnackbar()
+    LaunchedEffect(state.snackbarMessage, pendingSnackbarMessage) {
+        val message = pendingSnackbarMessage ?: state.snackbarMessage
+        message?.let {
+            snackbarHostState.showSnackbar(it)
+            if (pendingSnackbarMessage != null) onPendingSnackbarConsumed()
+            else viewModel.clearSnackbar()
         }
     }
 
@@ -107,7 +112,7 @@ fun CircleDetailScreen(
             ) {
                 CircleActionButton(
                     label = "Add person",
-                    onClick = { showAddMemberDialog = true },
+                    onClick = { onAddPerson(circle.id) },
                     modifier = Modifier.weight(1f),
                     primary = true
                 )
@@ -115,6 +120,18 @@ fun CircleDetailScreen(
                     label = "Share dates",
                     onClick = { onShareDates(circle.id) },
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.Start
+            ) {
+                CircleActionButton(
+                    label = "Add existing person",
+                    onClick = { showAddMemberDialog = true }
                 )
             }
 
