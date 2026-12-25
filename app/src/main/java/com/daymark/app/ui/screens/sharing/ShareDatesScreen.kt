@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.daymark.app.data.FakeData
 import com.daymark.app.model.Person
+import com.daymark.app.model.ShareCircle
 import com.daymark.app.ui.theme.Canvas
 import com.daymark.app.ui.theme.Muted
 import com.daymark.app.ui.theme.Purple
@@ -52,6 +53,7 @@ fun ShareDatesScreen(
     onCancel: () -> Unit,
     initialTab: Int = 0,
     initialCircleId: String = FakeData.circles.first().id,
+    circles: List<ShareCircle> = FakeData.circles,
     people: List<Person> = FakeData.samplePeople,
     modifier: Modifier = Modifier
 ) {
@@ -130,7 +132,7 @@ fun ShareDatesScreen(
                 ) {
                     Spacer(Modifier.height(14.dp))
                     CirclePicker(
-                        circles = FakeData.circles,
+                        circles = circles,
                         selectedCircleId = state.selectedCircleId,
                         onCircleSelected = viewModel::selectCircle
                     )

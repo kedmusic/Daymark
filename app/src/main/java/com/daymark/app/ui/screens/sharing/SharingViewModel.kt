@@ -33,7 +33,7 @@ class SharingViewModel(
     val uiState: StateFlow<SharingUiState> = _uiState.asStateFlow()
 
     fun selectCircle(circleId: String) {
-        if (FakeData.circles.none { it.id == circleId }) return
+        if (circleId.isBlank()) return
         _uiState.value = _uiState.value.copy(selectedCircleId = circleId)
     }
 
