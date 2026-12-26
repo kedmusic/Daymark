@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -36,32 +37,49 @@ import com.daymark.app.ui.screens.wishes.WishDialog
 import com.daymark.app.ui.theme.Canvas
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Purple
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(),
+    scrollToTopSignal: Int = 0,
+    onAddClick: () -> Unit = {},
+    onPersonClick: (Person) -> Unit = { viewModel.onEventClicked(it) },
     onWishClick: (Person) -> Unit = {},
     onPrepareWishClick: () -> Unit = {},
+    pendingRequestCount: Int = 0,
+    onRequestsClick: () -> Unit = {},
     pendingSnackbarMessage: String? = null,
     onPendingSnackbarConsumed: () -> Unit = {}
 ) {
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
-    val currentPeople by viewModel.people.collectAsState()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val people by FakeData.people.collectAsStateWithLifecycle()
     var selectedPersonForWish by remember { mutableStateOf<Person?>(null) }
     val today = viewModel.getToday()
-    val uiState = viewModel.getUiState(today)
+    val storedUiState = viewModel.getUiState(today)
+    val visiblePeople = viewModel.processEvents(people, selectedCategory, today)
+    val uiState = storedUiState.copy(
+        events = visiblePeople,
+        totalUpcomingMoments = visiblePeople.size,
+        sharedMomentsCount = visiblePeople.count { !it.isPrivate }
+    )
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             viewModel.clearSnackbar()
+        }
+    }
+    LaunchedEffect(pendingSnackbarMessage) {
+        pendingSnackbarMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            onPendingSnackbarConsumed()
         }
     }
 
@@ -70,15 +88,19 @@ fun HomeScreen(
         today = today,
         scrollToTopSignal = scrollToTopSignal,
         onCategorySelected = { viewModel.selectCategory(it) },
-        onEventClick = { viewModel.onEventClicked(it) },
-        onQuickActionClick = { action, person -> viewModel.onQuickActionClicked(action, person) },
-        onWishClick = onWishClick,
-        onPrepareWishClick = onPrepareWishClick,
-        onAddClick = {
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar("Add person clicked")
+        onEventClick = onPersonClick,
+        onQuickActionClick = { action, person ->
+            if (action == "Message") {
+                selectedPersonForWish = person
+                onWishClick(person)
+            } else {
+                viewModel.onQuickActionClicked(action, person)
             }
         },
+        onAddClick = onAddClick,
+        pendingRequestCount = pendingRequestCount,
+        onRequestsClick = onRequestsClick,
+        onPrepareWishClick = onPrepareWishClick,
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
@@ -107,7 +129,8 @@ fun HomeScreenContent(
     onAddClick: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
-    onWishClick: (Person) -> Unit = {},
+    pendingRequestCount: Int = 0,
+    onRequestsClick: () -> Unit = {},
     onPrepareWishClick: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
