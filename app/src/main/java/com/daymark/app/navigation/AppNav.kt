@@ -45,18 +45,24 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
-import com.daymark.app.data.FakeData
-import com.daymark.app.model.Circle
-import com.daymark.app.ui.screens.groups.CircleDetailScreen
-import com.daymark.app.ui.screens.groups.GroupsScreen
-import com.daymark.app.ui.screens.home.HomeScreen
-import com.daymark.app.ui.screens.home.HomeViewModel
-import com.daymark.app.ui.screens.person.AddEditPersonScreen
-import com.daymark.app.ui.screens.wishes.WishesScreen
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Muted
 import com.daymark.app.ui.theme.Purple
+import com.daymark.app.ui.screens.home.HomeScreen
+import com.daymark.app.data.FakeData
+import com.daymark.app.model.Person
+import com.daymark.app.ui.screens.wish.WishPersonPickerScreen
+import com.daymark.app.ui.screens.wish.WishScreen
+
+const val WishPickerRoute = "wish-picker"
+const val WishRoute = "wish/{personId}"
+private const val WishReadySnackbarKey = "wish_ready_snackbar"
+
+private fun wishRoute(person: Person): String =
+    "wish/${android.net.Uri.encode(person.id)}"
+
+private fun addEditPersonRoute(personId: String = "new", circleId: String? = null): String =
+    "person/${android.net.Uri.encode(personId)}/${android.net.Uri.encode(circleId ?: "none")}"
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     object Home : Screen("home", "Home", Icons.Default.Home)
@@ -96,32 +102,9 @@ fun AppNavGraph(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
-    NotificationPermissionEffect()
-
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val destinationRoute = navBackStackEntry?.destination?.route
-    val currentRoute = if (destinationRoute == "circle/{circleId}") {
-        Screen.Groups.route
-    } else {
-        destinationRoute ?: Screen.Home.route
-    }
-    val showBottomBar = destinationRoute != null &&
-        NavigationRoutes.any { it.route == currentRoute } &&
-        !destinationRoute.startsWith("person") &&
-        !destinationRoute.startsWith("circle")
-    var homeScrollToTopSignal by remember { mutableIntStateOf(0) }
-
-    if (showBottomBar && currentRoute != Screen.Home.route) {
-        BackHandler {
-            navController.navigate(Screen.Home.route) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
-    }
+    val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
+    val showBottomBar = currentRoute != WishRoute && currentRoute != WishPickerRoute
 
     Scaffold(
         modifier = modifier,
@@ -156,63 +139,61 @@ fun AppNavGraph(
             modifier = Modifier.padding(innerPadding)
         ) {
             NavigationRoutes.forEach { screen ->
-                composable(screen.route) {
-                    when (screen) {
-                        Screen.Home -> {
-                            val homeViewModel: HomeViewModel = viewModel()
-                            HomeScreen(
-                                viewModel = homeViewModel,
-                                scrollToTopSignal = homeScrollToTopSignal,
-                                onAddClick = { navController.navigate("person/new") },
-                                onPersonClick = { person ->
-                                    navController.navigate("person/${person.id}")
-                                }
-                            )
-                        }
-                        Screen.Groups -> {
-                            GroupsScreen(
-                                onCircleClick = { circle: Circle ->
-                                    navController.navigate("circle/${circle.id}")
-                                }
-                            )
-                        }
-                        Screen.Lists -> {
-                            WishesScreen()
-                        }
-                        else -> {
-                            PlaceholderScreen(title = screen.title)
-                        }
+                composable(screen.route) { backStackEntry ->
+                    if (screen == Screen.Home) {
+                        val pendingSnackbar by backStackEntry.savedStateHandle
+                            .getStateFlow<String?>(WishReadySnackbarKey, null)
+                            .collectAsState()
+                        HomeScreen(
+                            onWishClick = { person ->
+                                navController.navigate(wishRoute(person))
+                            },
+                            onPrepareWishClick = {
+                                navController.navigate(WishPickerRoute)
+                            },
+                            pendingSnackbarMessage = pendingSnackbar,
+                            onPendingSnackbarConsumed = {
+                                backStackEntry.savedStateHandle[WishReadySnackbarKey] = null
+                            }
+                        )
+                    } else {
+                        PlaceholderScreen(title = screen.title)
                     }
                 }
             }
-            composable(
-                route = "person/{personId}",
-                arguments = listOf(navArgument("personId") { type = NavType.StringType })
-            ) { entry ->
-                val personId = entry.arguments?.getString("personId")
-                val person = personId?.takeUnless { it == "new" }?.let(FakeData::findPerson)
-                val homeEntry = remember(navController, entry) {
-                    navController.getBackStackEntry(Screen.Home.route)
-                }
-                val homeViewModel: HomeViewModel = viewModel(homeEntry)
-                AddEditPersonScreen(
-                    person = person,
-                    onSaved = {
-                        homeViewModel.setPeople(FakeData.people.value)
-                        homeViewModel.showSnackbar("Saved")
-                        navController.popBackStack()
+            composable(WishPickerRoute) {
+                WishPersonPickerScreen(
+                    onPersonSelected = { person ->
+                        navController.navigate(wishRoute(person)) {
+                            popUpTo(WishPickerRoute) { inclusive = true }
+                        }
                     },
                     onCancel = { navController.popBackStack() }
                 )
             }
-            composable(
-                route = "circle/{circleId}",
-                arguments = listOf(navArgument("circleId") { type = NavType.StringType })
-            ) { entry ->
-                CircleDetailScreen(
-                    circleId = entry.arguments?.getString("circleId").orEmpty(),
-                    onBack = { navController.popBackStack() }
-                )
+            composable(WishRoute) { backStackEntry ->
+                val personId = backStackEntry.arguments?.getString("personId")
+                val person = FakeData.samplePeople.firstOrNull { it.id == personId }
+                if (person != null) {
+                    WishScreen(
+                        person = person,
+                        onCancel = { navController.popBackStack() },
+                        onShareSheetClosed = {
+                            navController.getBackStackEntry(Screen.Home.route)
+                                .savedStateHandle[WishReadySnackbarKey] = "Wish ready to send"
+                            navController.popBackStack(Screen.Home.route, inclusive = false)
+                        }
+                    )
+                } else {
+                    WishPersonPickerScreen(
+                        onPersonSelected = { selectedPerson ->
+                            navController.navigate(wishRoute(selectedPerson)) {
+                                popUpTo(WishRoute) { inclusive = true }
+                            }
+                        },
+                        onCancel = { navController.popBackStack() }
+                    )
+                }
             }
         }
     }

@@ -8,7 +8,8 @@ enum class Category(val displayName: String) {
     ALL("All"),
     FAMILY("Family"),
     FRIENDS("Friends"),
-    OFFICE("Office")
+    OFFICE("Office"),
+    OTHER("Other")
 }
 
 enum class Relation(val displayName: String) {
@@ -37,7 +38,7 @@ data class Person(
         Category.FAMILY -> Relation.FAMILY
         Category.FRIENDS -> Relation.FRIEND
         Category.OFFICE -> Relation.OFFICE
-        Category.ALL -> Relation.OTHER
+        Category.ALL, Category.OTHER -> Relation.OTHER
     },
     val eventType: EventType = if (eventTitle.contains("anniversary", ignoreCase = true)) {
         EventType.ANNIVERSARY
@@ -45,7 +46,8 @@ data class Person(
         EventType.BIRTHDAY
     },
     val eventYear: Int? = null,
-    val circle: String = if (isPrivate) "Personal" else "Family"
+    val circle: String = if (isPrivate) "Personal" else "Family",
+    val sharedBy: String? = null
 ) {
     /**
      * Calculates days until the next occurrence of this event relative to [today].

@@ -280,7 +280,7 @@ fun AddEditPersonScreen(
                         expanded = circleMenuExpanded,
                         onDismissRequest = { circleMenuExpanded = false }
                     ) {
-                        (FakeData.circles + "Personal").forEach { circle ->
+                        (FakeData.circles.map { (it as com.daymark.app.model.ShareCircle).name } + "Personal").forEach { circle ->
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(circle) },
                                 onClick = {

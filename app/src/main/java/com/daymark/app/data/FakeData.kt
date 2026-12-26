@@ -4,11 +4,14 @@ import com.daymark.app.model.Category
 import com.daymark.app.model.Circle
 import com.daymark.app.model.CircleCategory
 import com.daymark.app.model.Person
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import java.util.UUID
 
 object FakeData {
+    val circles = listOf(
+        ShareCircle("family", "Family Circle"),
+        ShareCircle("friends", "Close Friends"),
+        ShareCircle("work", "Work Buddies")
+    )
+
     val circles = listOf("Family", "Close Friends", "Work")
 
     private val initialCircles = listOf(

@@ -10,123 +10,126 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.daymark.app.data.FakeData
-import com.daymark.app.model.Circle
 import com.daymark.app.ui.theme.Canvas
-import com.daymark.app.ui.theme.Ink
-import com.daymark.app.ui.theme.Lavender
 import com.daymark.app.ui.theme.Muted
 import com.daymark.app.ui.theme.Purple
 
 @Composable
 fun GroupsScreen(
-    onCircleClick: (Circle) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: GroupsViewModel = viewModel()
+    viewModel: GroupsViewModel = viewModel(),
+    onCircleSelected: (String) -> Unit = {},
+    pendingSnackbarMessage: String? = null,
+    onPendingSnackbarConsumed: () -> Unit = {}
 ) {
-    val circles by FakeData.circlesFlow.collectAsStateWithLifecycle()
-    val people by FakeData.people.collectAsStateWithLifecycle()
-    val formState by viewModel.formState.collectAsStateWithLifecycle()
-    val isSheetOpen by viewModel.isSheetOpen.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
+    val state by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Canvas
-    ) { innerPadding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Your circles",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Ink,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text("Better together", style = MaterialTheme.typography.bodyLarge, color = Muted)
-                    }
-                    IconButton(
-                        onClick = viewModel::beginCreate,
-                        modifier = Modifier.testTag("create_circle_icon")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Create a circle", tint = Purple)
-                    }
-                }
-            }
-            if (circles.isEmpty()) {
-                item { GroupsEmptyState() }
-            } else {
-                items(circles, key = Circle::id) { circle ->
-                    CircleCard(
-                        circle = circle,
-                        members = viewModel.members(circle, people),
-                        onClick = { onCircleClick(circle) }
-                    )
-                }
-            }
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Lavender)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        "Your dates stay yours. Joining a circle never shares personal dates automatically.",
-                        color = Purple,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-            item {
-                CreateCircleButton(onClick = viewModel::beginCreate)
-            }
-            item { Spacer(Modifier.height(8.dp)) }
+    LaunchedEffect(state.snackbarMessage, pendingSnackbarMessage) {
+        val message = pendingSnackbarMessage ?: state.snackbarMessage
+        message?.let {
+            snackbarHostState.showSnackbar(it)
+            if (pendingSnackbarMessage != null) onPendingSnackbarConsumed()
+            else viewModel.clearSnackbar()
         }
     }
 
-    if (isSheetOpen) {
-        CreateCircleSheet(
-            state = formState,
-            onNameChanged = viewModel::onNameChanged,
-            onCategoryChanged = viewModel::onCategoryChanged,
-            onDescriptionChanged = viewModel::onDescriptionChanged,
-            onSave = { viewModel.saveCircle() },
-            onCancel = viewModel::closeSheet
+    var showCreateDialog by remember { mutableStateOf(false) }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Canvas,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { insets ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(insets)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Circles",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { showCreateDialog = true },
+                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Purple)
+                ) {
+                    Text("+ New circle")
+                }
+            }
+
+            if (state.circles.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "No circles yet. Create one to group your people.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Muted
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(state.circles, key = { _, circle -> circle.id }) { _, circle ->
+                        CircleCard(
+                            circle = circle,
+                            members = viewModel.members(circle.id, state),
+                            onClick = { onCircleSelected(circle.id) }
+                        )
+                    }
+                    item { Spacer(Modifier.height(8.dp)) }
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog) {
+        CircleNameDialog(
+            title = "Create a circle",
+            confirmLabel = "Create",
+            onDismiss = { showCreateDialog = false },
+            onConfirm = { name ->
+                if (viewModel.createCircle(name)) showCreateDialog = false
+            }
         )
     }
 }
-

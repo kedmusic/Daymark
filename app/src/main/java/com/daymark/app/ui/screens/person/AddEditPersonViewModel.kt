@@ -20,7 +20,7 @@ data class PersonFormState(
     val date: LocalDate? = null,
     val includeYear: Boolean = false,
     val phoneNumber: String = "",
-    val circle: String = FakeData.circles.first(),
+    val circle: String = "Family",
     val isPrivate: Boolean = false,
     val nameTouched: Boolean = false,
     val dateTouched: Boolean = false,
@@ -31,7 +31,7 @@ data class PersonFormState(
     val initialDate: LocalDate? = null,
     val initialIncludeYear: Boolean = false,
     val initialPhoneNumber: String = "",
-    val initialCircle: String = FakeData.circles.first(),
+    val initialCircle: String = "Family",
     val initialIsPrivate: Boolean = false
 ) {
     val nameError: String?
@@ -72,7 +72,11 @@ data class PersonFormState(
 sealed interface PersonSaveResult {
     data object Invalid : PersonSaveResult
     data class NeedsConfirmation(val existingPerson: Person) : PersonSaveResult
-    data class Saved(val person: Person) : PersonSaveResult
+    data class Saved(
+        val person: Person,
+        val circleId: String? = null,
+        val removePersonId: String? = null
+    ) : PersonSaveResult
 }
 
 class AddEditPersonViewModel(
@@ -145,7 +149,7 @@ class AddEditPersonViewModel(
         _formState.value = state.copy(
             isPrivate = value,
             circle = if (value) "Personal" else {
-                if (state.circle == "Personal") FakeData.circles.first() else state.circle
+                if (state.circle == "Personal") "Family" else state.circle
             }
         )
     }
@@ -221,7 +225,7 @@ class AddEditPersonViewModel(
             date = selectedDate,
             includeYear = this?.eventYear != null,
             phoneNumber = this?.phoneNumber.orEmpty(),
-            circle = if (this?.isPrivate == true) "Personal" else this?.circle ?: FakeData.circles.first(),
+            circle = if (this?.isPrivate == true) "Personal" else this?.circle ?: "Family",
             isPrivate = this?.isPrivate ?: false,
             initialName = this?.name.orEmpty(),
             initialRelation = this?.relation ?: Relation.FAMILY,
@@ -229,7 +233,7 @@ class AddEditPersonViewModel(
             initialDate = selectedDate,
             initialIncludeYear = this?.eventYear != null,
             initialPhoneNumber = this?.phoneNumber.orEmpty(),
-            initialCircle = if (this?.isPrivate == true) "Personal" else this?.circle ?: FakeData.circles.first(),
+            initialCircle = if (this?.isPrivate == true) "Personal" else this?.circle ?: "Family",
             initialIsPrivate = this?.isPrivate ?: false
         )
     }

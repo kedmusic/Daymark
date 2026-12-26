@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -37,32 +36,27 @@ import com.daymark.app.ui.screens.wishes.WishDialog
 import com.daymark.app.ui.theme.Canvas
 import com.daymark.app.ui.theme.DaymarkTheme
 import com.daymark.app.ui.theme.Purple
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(),
-    scrollToTopSignal: Int = 0,
-    onAddClick: () -> Unit = {},
-    onPersonClick: (Person) -> Unit = { viewModel.onEventClicked(it) }
+    onWishClick: (Person) -> Unit = {},
+    onPrepareWishClick: () -> Unit = {},
+    pendingSnackbarMessage: String? = null,
+    onPendingSnackbarConsumed: () -> Unit = {}
 ) {
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val currentPeople by viewModel.people.collectAsState()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val people by FakeData.people.collectAsStateWithLifecycle()
     var selectedPersonForWish by remember { mutableStateOf<Person?>(null) }
     val today = viewModel.getToday()
-    val storedUiState = viewModel.getUiState(today)
-    val visiblePeople = viewModel.processEvents(people, selectedCategory, today)
-    val uiState = storedUiState.copy(
-        events = visiblePeople,
-        totalUpcomingMoments = visiblePeople.size,
-        sharedMomentsCount = visiblePeople.count { !it.isPrivate }
-    )
+    val uiState = viewModel.getUiState(today)
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { msg ->
@@ -76,15 +70,15 @@ fun HomeScreen(
         today = today,
         scrollToTopSignal = scrollToTopSignal,
         onCategorySelected = { viewModel.selectCategory(it) },
-        onEventClick = onPersonClick,
-        onQuickActionClick = { action, person ->
-            if (action == "Message") {
-                selectedPersonForWish = person
-            } else {
-                viewModel.onQuickActionClicked(action, person)
+        onEventClick = { viewModel.onEventClicked(it) },
+        onQuickActionClick = { action, person -> viewModel.onQuickActionClicked(action, person) },
+        onWishClick = onWishClick,
+        onPrepareWishClick = onPrepareWishClick,
+        onAddClick = {
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar("Add person clicked")
             }
         },
-        onAddClick = onAddClick,
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
@@ -112,7 +106,9 @@ fun HomeScreenContent(
     onQuickActionClick: (String, Person) -> Unit,
     onAddClick: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onWishClick: (Person) -> Unit = {},
+    onPrepareWishClick: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
 
@@ -149,10 +145,16 @@ fun HomeScreenContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                GreetingHeader()
+                GreetingHeader(
+                    pendingRequestCount = pendingRequestCount,
+                    onRequestsClick = onRequestsClick
+                )
             }
             item {
-                HeroCard(upcomingCount = uiState.totalUpcomingMoments)
+                HeroCard(
+                    upcomingCount = uiState.totalUpcomingMoments,
+                    onPrepareWish = onPrepareWishClick
+                )
             }
             item {
                 CategoryFilterRow(
