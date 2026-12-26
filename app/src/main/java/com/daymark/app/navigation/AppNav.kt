@@ -47,6 +47,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.daymark.app.data.FakeData
+import com.daymark.app.model.Circle
+import com.daymark.app.ui.screens.groups.CircleDetailScreen
+import com.daymark.app.ui.screens.groups.GroupsScreen
 import com.daymark.app.ui.screens.home.HomeScreen
 import com.daymark.app.ui.screens.home.HomeViewModel
 import com.daymark.app.ui.screens.person.AddEditPersonScreen
@@ -96,8 +99,16 @@ fun AppNavGraph(
     NotificationPermissionEffect()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
-    val showBottomBar = currentRoute != null && NavigationRoutes.any { it.route == currentRoute } && !currentRoute.startsWith("person")
+    val destinationRoute = navBackStackEntry?.destination?.route
+    val currentRoute = if (destinationRoute == "circle/{circleId}") {
+        Screen.Groups.route
+    } else {
+        destinationRoute ?: Screen.Home.route
+    }
+    val showBottomBar = destinationRoute != null &&
+        NavigationRoutes.any { it.route == currentRoute } &&
+        !destinationRoute.startsWith("person") &&
+        !destinationRoute.startsWith("circle")
     var homeScrollToTopSignal by remember { mutableIntStateOf(0) }
 
     if (showBottomBar && currentRoute != Screen.Home.route) {
@@ -158,6 +169,13 @@ fun AppNavGraph(
                                 }
                             )
                         }
+                        Screen.Groups -> {
+                            GroupsScreen(
+                                onCircleClick = { circle: Circle ->
+                                    navController.navigate("circle/${circle.id}")
+                                }
+                            )
+                        }
                         Screen.Lists -> {
                             WishesScreen()
                         }
@@ -185,6 +203,15 @@ fun AppNavGraph(
                         navController.popBackStack()
                     },
                     onCancel = { navController.popBackStack() }
+                )
+            }
+            composable(
+                route = "circle/{circleId}",
+                arguments = listOf(navArgument("circleId") { type = NavType.StringType })
+            ) { entry ->
+                CircleDetailScreen(
+                    circleId = entry.arguments?.getString("circleId").orEmpty(),
+                    onBack = { navController.popBackStack() }
                 )
             }
         }

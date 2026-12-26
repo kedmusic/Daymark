@@ -1,12 +1,23 @@
 package com.daymark.app.data
 
 import com.daymark.app.model.Category
+import com.daymark.app.model.Circle
+import com.daymark.app.model.CircleCategory
 import com.daymark.app.model.Person
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 
 object FakeData {
     val circles = listOf("Family", "Close Friends", "Work")
+
+    private val initialCircles = listOf(
+        Circle("family", "Family", CircleCategory.FAMILY, "The people who feel like home."),
+        Circle("friends", "Friends", CircleCategory.FRIENDS, "Good times and familiar faces."),
+        Circle("office", "Office", CircleCategory.OFFICE, "The people you work alongside.")
+    )
+    private val _circles = MutableStateFlow(initialCircles)
+    val circlesFlow = _circles.asStateFlow()
 
     private val initialPeople = listOf(
         Person(
@@ -37,7 +48,8 @@ object FakeData {
             eventMonth = 7,
             eventDay = 20,
             phoneNumber = null,
-            isPrivate = false
+            isPrivate = false,
+            circle = "Office"
         ),
         Person(
             id = "4",
@@ -87,6 +99,50 @@ object FakeData {
         }
         _people.value = updatedPeople
         return savedPerson
+    }
+
+    fun createCircle(name: String, category: CircleCategory, description: String): Circle? {
+        val trimmedName = name.trim()
+        if (trimmedName.isBlank() || _circles.value.any { it.name.equals(trimmedName, true) }) {
+            return null
+        }
+        val circle = Circle(UUID.randomUUID().toString(), trimmedName, category, description.trim())
+        _circles.value = _circles.value + circle
+        return circle
+    }
+
+    fun updateCircle(circle: Circle): Boolean {
+        val trimmedName = circle.name.trim()
+        if (trimmedName.isBlank() || _circles.value.none { it.id == circle.id }) return false
+        if (_circles.value.any { it.id != circle.id && it.name.equals(trimmedName, true) }) {
+            return false
+        }
+        val oldName = _circles.value.first { it.id == circle.id }.name
+        val updated = circle.copy(name = trimmedName, description = circle.description.trim())
+        _circles.value = _circles.value.map { if (it.id == circle.id) updated else it }
+        if (oldName != updated.name) {
+            _people.value = _people.value.map {
+                if (!it.isPrivate && it.circle.equals(oldName, ignoreCase = true)) {
+                    it.copy(circle = updated.name)
+                } else {
+                    it
+                }
+            }
+        }
+        return true
+    }
+
+    fun deleteCircle(id: String): Boolean {
+        val circle = _circles.value.firstOrNull { it.id == id } ?: return false
+        _circles.value = _circles.value.filterNot { it.id == id }
+        _people.value = _people.value.map {
+            if (!it.isPrivate && it.circle.equals(circle.name, ignoreCase = true)) {
+                it.copy(circle = "No circle")
+            } else {
+                it
+            }
+        }
+        return true
     }
 
     private fun String.normalizeName(): String = trim().lowercase()
