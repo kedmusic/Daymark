@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -102,6 +103,7 @@ fun AppNavGraph(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
+    var homeScrollToTopSignal by remember { mutableIntStateOf(0) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Home.route
     val showBottomBar = currentRoute != WishRoute && currentRoute != WishPickerRoute
@@ -145,6 +147,7 @@ fun AppNavGraph(
                             .getStateFlow<String?>(WishReadySnackbarKey, null)
                             .collectAsState()
                         HomeScreen(
+                            scrollToTopSignal = homeScrollToTopSignal,
                             onWishClick = { person ->
                                 navController.navigate(wishRoute(person))
                             },
